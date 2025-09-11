@@ -1,37 +1,34 @@
 import { useParams } from "react-router";
 import Container from "../components/container";
 import Text from "../components/text";
-import type { Photo } from "../contexts/photos/models/photo";
 import Skeleton from "../components/skeleton";
 import PhotosNavigator from "../contexts/photos/components/photos-navigator";
 import ImagePreview from "../components/image-preview";
 import Button from "../components/button";
 import AlbumsListSelectable from "../contexts/albums/components/albums-list-selectable";
+import useAlbums from "../contexts/albums/hooks/use-albums";
+import usePhoto from "../contexts/photos/hooks/use-photo";
+import type { Photo } from "../contexts/photos/models/photo";
+import React from "react";
 
 export default function PagePhotoDetails() {
   const { id } = useParams();
+  const { photo, isLoadingPhoto, previousPhotoId, nextPhotoId, deletePhoto } =
+    usePhoto(id);
+  const { albums, isLoadingAlbums } = useAlbums();
+  const [isDeletingPhoto, setIsDeletingPhoto] = React.useTransition();
 
-  // Apenas para teste de mock
-  const isLoadingPhoto = false;
-  const photo = {
-    id: "1",
-    title: "Photo 1",
-    imageId: "portrait-tower.png",
-    albums: [
-      {
-        id: "1",
-        title: "Album 1",
-      },
-      {
-        id: "2",
-        title: "Album 2",
-      },
-      {
-        id: "3",
-        title: "Album 3",
-      },
-    ],
-  } as Photo;
+  function handleDeletePhoto() {
+    setIsDeletingPhoto(async () => await deletePhoto(photo!.id));
+  }
+
+  if (!isLoadingPhoto && !photo) {
+    return (
+      <Container>
+        <Text variant="heading-large">Foto não encontrada</Text>
+      </Container>
+    );
+  }
 
   return (
     <Container>
@@ -42,14 +39,18 @@ export default function PagePhotoDetails() {
           <Skeleton className="w-48 h-8" />
         )}
 
-        <PhotosNavigator loading={isLoadingPhoto} />
+        <PhotosNavigator
+          loading={isLoadingPhoto}
+          previousPhotoId={previousPhotoId}
+          nextPhotoId={nextPhotoId}
+        />
       </header>
 
       <div className="grid grid-cols-[21rem_1fr] gap-24">
         <div className="space-y-3">
           {!isLoadingPhoto ? (
             <ImagePreview
-              src={`/images/${photo?.imageId}`}
+              src={`${import.meta.env.VITE_IMAGES_URL}/${photo?.imageId}`}
               title={photo?.title}
               imageClassName="h-[21rem]"
             />
@@ -57,7 +58,13 @@ export default function PagePhotoDetails() {
             <Skeleton className="h-[21rem]" />
           )}
           {!isLoadingPhoto ? (
-            <Button variant="destructive">Excluir</Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeletePhoto}
+              disabled={isDeletingPhoto}
+            >
+              {isDeletingPhoto ? "Excluindo..." : "Excluir"}
+            </Button>
           ) : (
             <Skeleton className="w-20 h-10" />
           )}
@@ -69,22 +76,9 @@ export default function PagePhotoDetails() {
           </Text>
 
           <AlbumsListSelectable
-            photo={photo}
-            loading={isLoadingPhoto}
-            albums={[
-              {
-                id: "1",
-                title: "Album 1",
-              },
-              {
-                id: "2",
-                title: "Album 2",
-              },
-              {
-                id: "3",
-                title: "Album 3",
-              },
-            ]}
+            photo={photo as Photo}
+            loading={isLoadingAlbums}
+            albums={albums}
           />
         </div>
       </div>
